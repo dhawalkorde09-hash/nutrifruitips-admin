@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — Nutri Fruitips</title>
+  <link rel="icon" href="/logo.jpg" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #FBF8F2; color: #18231D; }
+    .font-brand { font-family: 'Playfair Display', Georgia, serif; }
+    .nf-green { background-color: #134632; }
+    .nf-green-text { color: #134632; }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Login Screen -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white border border-[#E2D6C3] rounded-3xl p-7 w-full max-w-sm shadow-md text-center">
+      <img src="/logo.jpg" alt="Nutri Fruitips" class="w-16 h-16 rounded-full mx-auto border border-[#DFD2BC] object-cover" />
+      <h1 class="font-brand text-2xl font-bold nf-green-text mt-3">Nutri Fruitips Admin</h1>
+      <p class="text-xs text-[#5A6C61] mt-1">Manage 30-Day Trackers, Menu Photos, Orders &amp; UPI QR</p>
+      <form id="loginForm" class="mt-5 space-y-3 text-left">
+        <input id="adminPass" type="password" required placeholder="Enter Admin Password" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBB5] text-sm" />
+        <div id="loginErr" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+        <button type="submit" class="w-full nf-green hover:bg-[#0D3324] text-white font-semibold py-2.5 rounded-xl text-sm">Sign In</button>
+      </form>
+      
+    </div>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div id="appScreen" class="hidden">
+    <header class="bg-white border-b border-[#E5DAC8] sticky top-0 z-30">
+      <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <img src="/logo.jpg" alt="Logo" class="w-10 h-10 rounded-full object-cover border border-[#DFD2BC]" />
+          <div>
+            <div class="font-brand text-lg font-bold nf-green-text">Nutri Fruitips Admin</div>
+            <div class="text-[11px] text-[#5C6E63]">Live Supabase Dashboard</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          
+          <button id="signOutBtn" class="text-xs px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 font-semibold">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-6xl mx-auto px-4 py-6">
+      <div class="flex flex-wrap gap-2 mb-6">
+        <button data-tab="subs" class="adm-tab px-4 py-2 rounded-xl text-sm font-semibold nf-green text-white">30-Day Subscriptions</button>
+        <button data-tab="orders" class="adm-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Orders</button>
+        <button data-tab="products" class="adm-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Menu &amp; Image Upload</button>
+        <button data-tab="settings" class="adm-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">UPI &amp; Store Settings</button>
+      </div>
+
+      <!-- TAB: 30-DAY SUBSCRIPTIONS -->
+      <section id="tab-subs" class="space-y-4">
+        <div class="flex flex-wrap gap-2 items-center justify-between">
+          <input id="subSearch" type="search" placeholder="Search customer name, mobile or NFS ref..." class="w-full sm:w-80 px-3.5 py-2 rounded-xl border border-[#D8CBB5] bg-white text-sm" />
+          <button id="refreshSubsBtn" class="px-4 py-2 rounded-xl border border-[#D8CBB5] bg-white text-sm font-medium hover:bg-[#F4ECE0]">Refresh</button>
+        </div>
+        <div id="subsList" class="space-y-4"></div>
+      </section>
+
+      <!-- TAB: ORDERS -->
+      <section id="tab-orders" class="hidden space-y-4">
+        <div class="flex flex-wrap gap-2 items-center justify-between">
+          <input id="orderSearch" type="search" placeholder="Search order ref, mobile or name..." class="w-full sm:w-80 px-3.5 py-2 rounded-xl border border-[#D8CBB5] bg-white text-sm" />
+          <button id="refreshOrdersBtn" class="px-4 py-2 rounded-xl border border-[#D8CBB5] bg-white text-sm font-medium hover:bg-[#F4ECE0]">Refresh</button>
+        </div>
+        <div id="ordersList" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB: MENU & IMAGE UPLOAD -->
+      <section id="tab-products" class="hidden space-y-4">
+        <div class="flex justify-between items-center">
+          <div class="text-sm text-[#4F6257]">Upload product photos, edit prices, or adjust 30-day subscription discount % per item.</div>
+          <button id="newProductBtn" class="nf-green text-white px-4 py-2 rounded-xl text-sm font-semibold">+ Add Menu Item</button>
+        </div>
+        <div id="productsList" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- TAB: UPI & STORE SETTINGS -->
+      <section id="tab-settings" class="hidden">
+        <div class="grid md:grid-cols-2 gap-6">
+          <form id="settingsForm" class="bg-white rounded-2xl border border-[#E2D6C3] p-6 space-y-4">
+            <h2 class="font-brand text-xl font-bold nf-green-text">Online UPI &amp; Auto-QR Settings</h2>
+            <p class="text-xs text-[#54675C]">Enter your UPI ID below. Customers selecting "Pay Online" will automatically see a live QR code for their exact bill amount.</p>
+            <div>
+              <label class="text-xs font-semibold text-[#3C5044]">UPI ID (VPA)</label>
+              <input id="setUpiId" type="text" placeholder="e.g. nutrifruitips@ybl or 8209440195@okicici" class="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBB5] text-sm font-mono" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-[#3C5044]">Payee / Business Name</label>
+              <input id="setUpiName" type="text" placeholder="Nutri Fruitips" class="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBB5] text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-[#3C5044]">Stall Address</label>
+              <input id="setAddress" type="text" placeholder="Stall location / landmark" class="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBB5] text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-[#3C5044]">Contact Phones (comma separated)</label>
+              <input id="setPhones" type="text" placeholder="8209440195, 9057202503" class="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBB5] text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-[#3C5044]">Instagram Handle</label>
+              <input id="setInsta" type="text" placeholder="@nutri_fruitips_" class="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBB5] text-sm" />
+            </div>
+            <button type="submit" class="w-full nf-green hover:bg-[#0D3324] text-white font-semibold py-2.5 rounded-xl text-sm">Save UPI &amp; Store Settings</button>
+          </form>
+
+          <div class="bg-white rounded-2xl border border-[#E2D6C3] p-6 flex flex-col items-center justify-center text-center">
+            <div class="font-brand text-lg font-bold nf-green-text">Auto-Generated UPI QR Preview</div>
+            <p class="text-xs text-[#54675C] mt-1 mb-4">Sample ₹100 test QR using your saved UPI ID</p>
+            <div id="qrPreviewBox" class="p-4 rounded-2xl border border-[#E4D8C4] bg-[#FBF8F2] min-w-[220px] min-h-[220px] flex items-center justify-center text-xs text-[#6B7D72]">
+              Enter &amp; save your UPI ID to generate QR
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Product Edit & Image Upload Modal -->
+  <div id="prodModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+    <form id="prodForm" class="bg-white rounded-2xl border border-[#E2D6C3] w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="font-brand text-xl font-bold nf-green-text">Edit Menu Item</h3>
+        <button type="button" id="closeProdModal" class="text-xs px-2.5 py-1 rounded-lg border border-[#D8CBB5]">Close</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-semibold">Slug ID</label>
+          <input id="pId" required placeholder="banana-pb-sandwich" class="mt-1 w-full px-3 py-2 rounded-xl border border-[#D8CBB5] text-sm font-mono" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold">Category</label>
+          <input id="pCat" required placeholder="Nutri Sandwiches" class="mt-1 w-full px-3 py-2 rounded-xl border border-[#D8CBB5] text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold">Item Name</label>
+        <input id="pName" required class="mt-1 w-full px-3 py-2 rounded-xl border border-[#D8CBB5] text-sm" />
+      </div>
+      <div>
+        <label class="text-xs font-semibold">Description</label>
+        <textarea id="pDesc" rows="2" class="mt-1 w-full px-3 py-2 rounded-xl border border-[#D8CBB5] text-sm"></textarea>
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="text-xs font-semibold">Single Price (₹)</label>
+          <input id="pPrice" type="number" required min="1" class="mt-1 w-full px-3 py-2 rounded-xl border border-[#D8CBB5] text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold">Sub Days</label>
+          <input id="pDays" type="number" value="30" min="1" class="mt-1 w-full px-3 py-2 rounded-xl border border-[#D8CBB5] text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold">Sub Discount %</label>
+          <input id="pDisc" type="number" value="10" min="0" max="80" class="mt-1 w-full px-3 py-2 rounded-xl border border-[#D8CBB5] text-sm" />
+        </div>
+      </div>
+      <div id="subMathPreview" class="text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-3 py-2"></div>
+
+      <!-- Image Upload -->
+      <div class="p-3 rounded-xl bg-[#F7F1E7] border border-[#E4D8C4] space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-semibold nf-green-text">Product Photo (Upload to Supabase)</label>
+          <input id="pFile" type="file" accept="image/jpeg,image/png,image/webp" class="text-xs" />
+        </div>
+        <input id="pImgUrl" type="text" placeholder="Uploaded image URL (leave blank for placeholder)" class="w-full px-3 py-2 rounded-lg border border-[#D8CBB5] bg-white text-xs" />
+      </div>
+
+      <div class="flex items-center gap-4 text-xs">
+        <label class="flex items-center gap-1.5"><input id="pSubEnabled" type="checkbox" checked class="accent-[#134632]" /> Monthly Plan Enabled</label>
+        <label class="flex items-center gap-1.5"><input id="pActive" type="checkbox" checked class="accent-[#134632]" /> Active on Menu</label>
+        <label class="flex items-center gap-1.5"><input id="pBest" type="checkbox" class="accent-[#134632]" /> Bestseller</label>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button type="submit" class="flex-1 nf-green text-white font-semibold py-2.5 rounded-xl text-sm">Save Product</button>
+        <button type="button" id="deleteProdBtn" class="px-4 py-2.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm font-semibold">Delete</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 nf-green text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+<script>
+let token = null;
+try { token = localStorage.getItem('nf_admin_token'); } catch {}
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.add('hidden'), 2500);
+}
+
+async function callAdmin(body) {
+  const r = await fetch('/.netlify/functions/admin', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (r.status === 401 && body.action !== 'login') {
+    token = null;
+    try { localStorage.removeItem('nf_admin_token'); } catch {}
+    $('appScreen').classList.add('hidden');
+    $('loginScreen').classList.remove('hidden');
+  }
+  if (!r.ok) throw new Error(d.error || 'Request failed');
+  return d;
+}
+
+function showTab(t) {
+  ['subs', 'orders', 'products', 'settings'].forEach(k => $('tab-' + k).classList.toggle('hidden', k !== t));
+  document.querySelectorAll('.adm-tab').forEach(b => {
+    b.className = b.dataset.tab === t
+      ? 'adm-tab px-4 py-2 rounded-xl text-sm font-semibold nf-green text-white'
+      : 'adm-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]';
+  });
+  if (t === 'subs') loadSubs();
+  if (t === 'orders') loadOrders();
+  if (t === 'products') loadProducts();
+  if (t === 'settings') loadSettings();
+}
+
+async function loadSubs() {
+  const list = await callAdmin({ action: 'subscriptions', q: $('subSearch').value });
+  if (!list.length) {
+    $('subsList').innerHTML = `<div class="bg-white rounded-2xl border border-[#E2D6C3] p-8 text-center text-sm text-[#5A6C61]">No monthly subscriptions yet.</div>`;
+    return;
+  }
+  $('subsList').innerHTML = list.map(sub => {
+    const total = Number(sub.total_days) || 30;
+    const log = Array.isArray(sub.days_log) ? sub.days_log : [];
+    const byDay = {};
+    log.forEach(x => { byDay[Number(x.day)] = x; });
+    const served = log.filter(x => x.status === 'served').length;
+    const left = Math.max(0, total - served);
+
+    const grid = Array.from({ length: total }, (_, i) => {
+      const d = i + 1;
+      const rec = byDay[d];
+      const nextStatus = rec?.status === 'served' ? 'clear' : 'served';
+      const cls = rec?.status === 'served'
+        ? 'nf-green text-white border-[#134632] font-bold'
+        : 'bg-[#F7F1E7] text-[#3C5044] border-[#E0D4BF] hover:bg-[#EDE2D0]';
+      return `<button data-subid="${sub.id}" data-day="${d}" data-st="${nextStatus}" title="${rec?.date ? 'Served ' + rec.date : 'Click to mark served'}" class="day-toggle rounded-lg border py-1.5 text-xs ${cls}">${rec?.status === 'served' ? '✓ ' + d : 'D' + d}</button>`;
+    }).join('');
+
+    return `
+      <div class="bg-white rounded-2xl border border-[#E2D6C3] p-5 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="text-xs font-mono text-[#5C6E63]">${sub.ref} • Order ${sub.order_ref}</div>
+            <div class="font-brand text-lg font-bold nf-green-text">${sub.customer_name} (${sub.mobile})</div>
+            <div class="text-sm font-medium text-[#2A3B31]">${sub.product_name} — ${fmt(sub.net_amount)} (${sub.discount_pct}% OFF • ${sub.payment_method === 'online' ? 'Online UPI' : 'Stall'})</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select data-sub-status="${sub.id}" class="sub-st-sel text-xs px-2.5 py-1.5 rounded-lg border border-[#D8CBB5] bg-[#FBF8F2]">
+              ${['Pending Activation', 'Active', 'Paused', 'Completed', 'Cancelled'].map(s => `<option ${sub.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+            <button data-mark-next="${sub.id}" class="mark-next-btn nf-green hover:bg-[#0D3324] text-white text-xs font-semibold px-3.5 py-2 rounded-xl">+ Mark Today Served</button>
+          </div>
+        </div>
+        <div class="flex justify-between text-xs font-semibold text-[#3C5044]">
+          <span>Progress: ${served} / ${total} Served</span>
+          <span>${left} Days Left</span>
+        </div>
+        <div class="grid grid-cols-5 sm:grid-cols-10 gap-1.5">${grid}</div>
+      </div>
+    `;
+  }).join('');
+
+  document.querySelectorAll('.mark-next-btn').forEach(b => b.addEventListener('click', async () => {
+    try {
+      await callAdmin({ action: 'sub_mark_day', id: b.dataset.markNext, mode: 'next' });
+      toast('Marked today served!');
+      loadSubs();
+    } catch (e) { toast(e.message); }
+  }));
+
+  document.querySelectorAll('.day-toggle').forEach(b => b.addEventListener('click', async () => {
+    try {
+      await callAdmin({ action: 'sub_mark_day', id: b.dataset.subid, day: Number(b.dataset.day), day_status: b.dataset.st });
+      toast(`Day ${b.dataset.day} updated!`);
+      loadSubs();
+    } catch (e) { toast(e.message); }
+  }));
+
+  document.querySelectorAll('.sub-st-sel').forEach(sel => sel.addEventListener('change', async () => {
+    try {
+      await callAdmin({ action: 'sub_update', id: sel.dataset.subStatus, status: sel.value });
+      toast('Subscription status updated!');
+    } catch (e) { toast(e.message); }
+  }));
+}
+
+async function loadOrders() {
+  const list = await callAdmin({ action: 'list', q: $('orderSearch').value });
+  if (!list.length) {
+    $('ordersList').innerHTML = `<div class="bg-white rounded-2xl border border-[#E2D6C3] p-8 text-center text-sm text-[#5A6C61]">No orders yet.</div>`;
+    return;
+  }
+  $('ordersList').innerHTML = list.map(o => `
+    <div class="bg-white rounded-2xl border border-[#E2D6C3] p-4 space-y-2.5 text-sm">
+      <div class="flex flex-wrap justify-between gap-2">
+        <div>
+          <span class="font-bold nf-green-text">${o.ref}</span> • <strong>${o.name}</strong> (${o.mobile})
+          <div class="text-xs text-[#5A6C61]">${new Date(o.created_at).toLocaleString('en-IN')} • ${o.payment_method === 'online' ? 'Online UPI' : 'Pay at Stall'} ${o.utr ? '• UTR: ' + o.utr : ''}</div>
+        </div>
+        <div class="font-bold text-base nf-green-text">${fmt(o.final_amount ?? o.total)}</div>
+      </div>
+      <div class="text-xs bg-[#F7F1E7] rounded-xl p-2.5 space-y-1">
+        ${(o.items || []).map(i => `<div>• ${i.name} × ${i.qty} <span class="font-semibold">(${i.plan === 'monthly' ? i.days + '-Day Monthly Plan' : 'Single'})</span> — ${fmt(i.price * i.qty)}</div>`).join('')}
+      </div>
+      <div class="flex flex-wrap gap-2 items-center pt-1">
+        <select data-oid="${o.id}" data-field="order_status" class="ord-sel text-xs px-2.5 py-1.5 rounded-lg border border-[#D8CBB5]">
+          ${['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'].map(s => `<option ${o.order_status === s ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+        <select data-oid="${o.id}" data-field="payment_status" class="ord-sel text-xs px-2.5 py-1.5 rounded-lg border border-[#D8CBB5]">
+          ${['Pending', 'Paid', 'Failed', 'Refunded'].map(s => `<option ${o.payment_status === s ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('.ord-sel').forEach(sel => sel.addEventListener('change', async () => {
+    try {
+      await callAdmin({ action: 'update', id: sel.dataset.oid, [sel.dataset.field]: sel.value });
+      toast('Order updated!');
+    } catch (e) { toast(e.message); }
+  }));
+}
+
+let cachedProducts = [];
+async function loadProducts() {
+  cachedProducts = await callAdmin({ action: 'products' });
+  $('productsList').innerHTML = cachedProducts.map(p => {
+    const subNet = Math.round(p.price * (p.sub_days || 30) * (1 - (p.sub_discount_pct ?? 10) / 100));
+    return `
+      <div class="bg-white rounded-2xl border border-[#E2D6C3] overflow-hidden flex flex-col">
+        <div class="aspect-[16/9] bg-[#F6EFE3] flex items-center justify-center overflow-hidden border-b border-[#EAE0CF]">
+          ${p.images?.[0] ? `<img src="${p.images[0]}" class="w-full h-full object-cover" />` : `<span class="text-xs text-[#6B7D72]">Blank — Click Edit to Upload Photo</span>`}
+        </div>
+        <div class="p-4 flex-1 flex flex-col">
+          <div class="text-[11px] font-semibold text-[#5C6E63]">${p.category}</div>
+          <div class="font-brand text-base font-bold nf-green-text">${p.name}</div>
+          <div class="text-xs text-[#3C5044] mt-1">Single: <strong>${fmt(p.price)}</strong> • ${p.sub_days || 30}d Plan: <strong>${fmt(subNet)}</strong> (${p.sub_discount_pct ?? 10}% off)</div>
+          <button data-edit-pid="${p.id}" class="edit-prod-btn mt-3 w-full py-2 rounded-xl border border-[#D8CBB5] text-xs font-semibold hover:bg-[#F4ECE0]">Edit / Upload Image</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.querySelectorAll('.edit-prod-btn').forEach(b => b.addEventListener('click', () => {
+    const p = cachedProducts.find(x => x.id === b.dataset.editPid);
+    openProdModal(p);
+  }));
+}
+
+function updateSubPreview() {
+  const price = Number($('pPrice').value) || 0;
+  const days = Number($('pDays').value) || 30;
+  const pct = Number($('pDisc').value) || 0;
+  const gross = price * days;
+  const net = gross - Math.round(gross * pct / 100);
+  $('subMathPreview').innerHTML = `Monthly Plan Preview: ${days} × ${fmt(price)} = ${fmt(gross)} − ${pct}% = <strong>${fmt(net)}/-</strong>`;
+}
+
+function openProdModal(p = null) {
+  $('pId').value = p?.id || '';
+  $('pId').readOnly = !!p;
+  $('pCat').value = p?.category || 'Nutri Bowls';
+  $('pName').value = p?.name || '';
+  $('pDesc').value = p?.description || '';
+  $('pPrice').value = p?.price || 69;
+  $('pDays').value = p?.sub_days || 30;
+  $('pDisc').value = p?.sub_discount_pct ?? 10;
+  $('pImgUrl').value = p?.images?.[0] || '';
+  $('pSubEnabled').checked = p ? p.sub_enabled !== false : true;
+  $('pActive').checked = p ? p.active !== false : true;
+  $('pBest').checked = !!p?.bestseller;
+  $('deleteProdBtn').classList.toggle('hidden', !p);
+  updateSubPreview();
+  $('prodModal').classList.remove('hidden');
+}
+
+async function loadSettings() {
+  const { settings, previewQr } = await callAdmin({ action: 'settings_get' });
+  $('setUpiId').value = settings.upi_id || '';
+  $('setUpiName').value = settings.upi_name || 'Nutri Fruitips';
+  $('setAddress').value = settings.stall_address || '';
+  $('setPhones').value = (settings.phones || []).join(', ');
+  $('setInsta').value = settings.instagram || '@nutri_fruitips_';
+  $('qrPreviewBox').innerHTML = previewQr
+    ? `<div>${previewQr.qr}<div class="mt-2 font-mono text-xs font-bold nf-green-text">${previewQr.upi_id}</div></div>`
+    : `<div class="text-xs text-[#6B7D72]">Enter &amp; save your UPI ID to generate QR</div>`;
+}
+
+// Listeners
+$('loginForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('loginErr').classList.add('hidden');
+  try {
+    const res = await callAdmin({ action: 'login', password: $('adminPass').value });
+    token = res.token;
+    try { localStorage.setItem('nf_admin_token', token); } catch {}
+    $('loginScreen').classList.add('hidden');
+    $('appScreen').classList.remove('hidden');
+    showTab('subs');
+  } catch (e) {
+    $('loginErr').textContent = e.message;
+    $('loginErr').classList.remove('hidden');
+  }
+});
+
+$('signOutBtn').addEventListener('click', () => {
+  token = null;
+  try { localStorage.removeItem('nf_admin_token'); } catch {}
+  $('appScreen').classList.add('hidden');
+  $('loginScreen').classList.remove('hidden');
+});
+
+document.querySelectorAll('.adm-tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+$('refreshSubsBtn').addEventListener('click', loadSubs);
+$('subSearch').addEventListener('input', loadSubs);
+$('refreshOrdersBtn').addEventListener('click', loadOrders);
+$('orderSearch').addEventListener('input', loadOrders);
+$('newProductBtn').addEventListener('click', () => openProdModal(null));
+$('closeProdModal').addEventListener('click', () => $('prodModal').classList.add('hidden'));
+['pPrice', 'pDays', 'pDisc'].forEach(id => $(id).addEventListener('input', updateSubPreview));
+
+$('pFile').addEventListener('change', async (ev) => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  toast('Uploading image...');
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const base64 = String(reader.result).split(',')[1];
+      const res = await callAdmin({ action: 'upload_image', type: file.type, data: base64 });
+      $('pImgUrl').value = res.url;
+      toast('Image uploaded to Supabase!');
+    } catch (e) { toast(e.message); }
+  };
+  reader.readAsDataURL(file);
+});
+
+$('prodForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  try {
+    const existing = cachedProducts.find(x => x.id === $('pId').value);
+    await callAdmin({
+      action: 'product_save',
+      product: {
+        id: $('pId').value.trim().toLowerCase(),
+        category: $('pCat').value,
+        name: $('pName').value,
+        description: $('pDesc').value,
+        price: Number($('pPrice').value),
+        sub_days: Number($('pDays').value),
+        sub_discount_pct: Number($('pDisc').value),
+        images: $('pImgUrl').value.trim() ? [$('pImgUrl').value.trim()] : [],
+        specs: existing?.specs || {},
+        sub_enabled: $('pSubEnabled').checked,
+        active: $('pActive').checked,
+        bestseller: $('pBest').checked
+      }
+    });
+    $('prodModal').classList.add('hidden');
+    toast('Product saved!');
+    loadProducts();
+  } catch (e) { toast(e.message); }
+});
+
+$('deleteProdBtn').addEventListener('click', async () => {
+  try {
+    await callAdmin({ action: 'product_delete', id: $('pId').value });
+    $('prodModal').classList.add('hidden');
+    toast('Product deleted');
+    loadProducts();
+  } catch (e) { toast(e.message); }
+});
+
+$('settingsForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  try {
+    const res = await callAdmin({
+      action: 'settings_save',
+      settings: {
+        upi_id: $('setUpiId').value,
+        upi_name: $('setUpiName').value,
+        stall_address: $('setAddress').value,
+        phones: $('setPhones').value.split(',').map(s => s.trim()).filter(Boolean),
+        instagram: $('setInsta').value
+      }
+    });
+    $('qrPreviewBox').innerHTML = res.previewQr
+      ? `<div>${res.previewQr.qr}<div class="mt-2 font-mono text-xs font-bold nf-green-text">${res.previewQr.upi_id}</div></div>`
+      : `<div class="text-xs text-[#6B7D72]">UPI ID cleared</div>`;
+    toast('UPI & Store Settings saved!');
+  } catch (e) { toast(e.message); }
+});
+
+if (token) {
+  $('loginScreen').classList.add('hidden');
+  $('appScreen').classList.remove('hidden');
+  showTab('subs');
+}
+</script>
+</body>
+</html>
