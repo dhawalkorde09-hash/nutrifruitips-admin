@@ -1,9 +1,12 @@
-const { sb, json, fail, handle, crypto, products, getSettings, buildUpiQr, hashPw } = require('./_lib');
+const { sb, json, fail, handle, crypto, products, getSettings, buildUpiQr, hashPw, calcSubPrice, normalizeCategories } = require('./_lib');
 
 const SECRET = process.env.ADMIN_TOKEN_SECRET;
 const PASS = process.env.ADMIN_PASSWORD;
 const sign = (p) => crypto.createHmac('sha256', SECRET).update(p).digest('base64url');
 const h = (s) => crypto.createHash('sha256').update(String(s)).digest();
+const mkRef = (prefix = 'NFS') =>
+  prefix + Array.from(crypto.randomBytes(5), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
 const OS = ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Completed', 'Cancelled'];
 const PS = ['Pending', 'Paid', 'Failed', 'Refunded'];
@@ -34,20 +37,55 @@ exports.handler = handle(async (e) => {
   const b = JSON.parse(e.body || '{}');
 
   if (b.action === 'login') {
-    await new Promise(r => setTimeout(r, 400));
+    await new Promise(r => setTimeout(r, 350));
     if (!crypto.timingSafeEqual(h(b.password), h(PASS))) return json(401, { error: 'Incorrect admin password.' });
-    const exp = String(Date.now() + 12 * 3600e3);
+    const exp = String(Date.now() + 7 * 864e5); // 7-day admin session
     return json(200, { token: exp + '.' + sign(exp) });
   }
 
   if (!authed(e)) return json(401, { error: 'Session expired. Please sign in again.' });
 
+  // --- LIVE DASHBOARD STATS ---
+  if (b.action === 'stats') {
+    const [ordRes, subRes] = await Promise.all([
+      sb('nf_orders?select=id,created_at,payment_status,order_status,total,final_amount&order=created_at.desc&limit=1000'),
+      sb('nf_subscriptions?select=id,created_at,status,payment_status,net_amount,order_ref&order=created_at.desc&limit=1000')
+    ]);
+    const orders = Array.isArray(ordRes.data) ? ordRes.data : [];
+    const subs = Array.isArray(subRes.data) ? subRes.data : [];
+    const todayIst = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+
+    const toIstDate = (iso) => {
+      const ts = Date.parse(iso);
+      return Number.isFinite(ts) ? new Date(ts + 5.5 * 3600e3).toISOString().slice(0, 10) : '';
+    };
+
+    const todayOrders = orders.filter(o => o.order_status !== 'Cancelled' && toIstDate(o.created_at) === todayIst).length;
+    const walkinSubs = subs.filter(s => String(s.order_ref || '').startsWith('WALKIN'));
+
+    const pendingOrders = orders.filter(o => o.payment_status === 'Pending' && o.order_status !== 'Cancelled').length;
+    const pendingWalkinSubs = walkinSubs.filter(s => s.payment_status === 'Pending' && s.status !== 'Cancelled').length;
+    const pendingPayments = pendingOrders + pendingWalkinSubs;
+
+    const activeSubs = subs.filter(s => s.status === 'Active').length;
+
+    const paidOrdersRev = orders
+      .filter(o => o.payment_status === 'Paid')
+      .reduce((sum, o) => sum + Number(o.final_amount ?? o.total ?? 0), 0);
+    const paidWalkinRev = walkinSubs
+      .filter(s => s.payment_status === 'Paid')
+      .reduce((sum, s) => sum + Number(s.net_amount ?? 0), 0);
+    const totalRevenue = Math.round((paidOrdersRev + paidWalkinRev) * 100) / 100;
+
+    return json(200, { todayOrders, pendingPayments, activeSubs, totalRevenue });
+  }
+
   // --- ORDERS ---
   if (b.action === 'list') {
-    const q = String(b.q || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
-    const f = q ? `&or=(ref.ilike.*${q}*,mobile.ilike.*${q}*,name.ilike.*${q}*)` : '';
+    const q = String(b.q || '').replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 30);
+    const f = q ? `&or=(ref.ilike.*${encodeURIComponent(q)}*,mobile.ilike.*${encodeURIComponent(q)}*,name.ilike.*${encodeURIComponent(q)}*)` : '';
     const r = await sb(`nf_orders?select=*&order=created_at.desc&limit=100${f}`);
-    return json(200, r.data || []);
+    return json(200, Array.isArray(r.data) ? r.data : []);
   }
 
   if (b.action === 'update') {
@@ -114,7 +152,60 @@ exports.handler = handle(async (e) => {
     const q = String(b.q || '').replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 30);
     const f = q ? `&or=(ref.ilike.*${encodeURIComponent(q)}*,mobile.ilike.*${encodeURIComponent(q)}*,customer_name.ilike.*${encodeURIComponent(q)}*)` : '';
     const r = await sb(`nf_subscriptions?select=*&order=created_at.desc&limit=150${f}`);
-    return json(200, r.data || []);
+    return json(200, Array.isArray(r.data) ? r.data : []);
+  }
+
+  if (b.action === 'sub_create') {
+    const customer_name = clean(b.customer_name, 80);
+    const mobile = clean(b.mobile, 10).replace(/\D/g, '');
+    const product_id = clean(b.product_id, 60);
+    if (customer_name.length < 2) throw fail('Enter customer full name.');
+    if (!/^[6-9]\d{9}$/.test(mobile)) throw fail('Enter a valid 10-digit mobile number.');
+
+    const allProds = await products(true);
+    const p = allProds.find(x => x.id === product_id);
+    if (!p) throw fail('Selected product not found.');
+
+    const total_days = Math.max(1, Math.min(365, Math.floor(Number(b.total_days) || 30)));
+    const discount_pct = Math.max(0, Math.min(80, Number(b.discount_pct ?? 10)));
+    const payment_method = b.payment_method === 'online' ? 'online' : 'stall';
+    const payment_status = PS.includes(b.payment_status) ? b.payment_status : 'Paid';
+    const status = payment_status === 'Paid' ? 'Active' : 'Pending Activation';
+
+    const calc = calcSubPrice(Number(p.price), total_days, discount_pct);
+    const existingCust = ((await sb(`nf_customers?mobile=eq.${mobile}&select=id`)).data || [])[0];
+
+    const subRow = {
+      ref: mkRef('NFS'),
+      order_ref: 'WALKIN-' + mkRef('').slice(0, 5),
+      customer_id: existingCust ? existingCust.id : null,
+      customer_name,
+      mobile,
+      product_id: p.id,
+      product_name: p.name,
+      unit_price: Number(p.price),
+      total_days,
+      discount_pct,
+      gross_amount: calc.gross,
+      discount_amount: calc.discount,
+      net_amount: calc.net,
+      payment_method,
+      payment_status,
+      status,
+      days_log: []
+    };
+
+    const r = await sb('nf_subscriptions', { method: 'POST', body: JSON.stringify(subRow) });
+    if (!Array.isArray(r.data) || !r.data[0]) throw new Error('Subscription create failed ' + r.status + ' ' + JSON.stringify(r.data));
+    return json(200, r.data[0]);
+  }
+
+  if (b.action === 'sub_delete') {
+    if (!/^[0-9a-f-]{36}$/.test(b.id || '')) throw fail('Invalid subscription.');
+    const cur = ((await sb(`nf_subscriptions?id=eq.${b.id}&select=id`)).data || [])[0];
+    if (!cur) throw fail('Subscription not found.');
+    await sb(`nf_subscriptions?id=eq.${b.id}`, { method: 'DELETE' });
+    return json(200, { ok: true });
   }
 
   if (b.action === 'sub_mark_day') {
@@ -127,11 +218,10 @@ exports.handler = handle(async (e) => {
     const todayStr = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); // IST date
 
     if (b.mode === 'next') {
-      // 1-tap "Mark Next Day Served"
       const usedSet = new Set(log.filter(x => x.status === 'served').map(x => Number(x.day)));
       let nextDay = 1;
       while (nextDay <= totalDays && usedSet.has(nextDay)) nextDay++;
-      if (nextDay > totalDays) throw fail('All 30 days are already served!');
+      if (nextDay > totalDays) throw fail(`All ${totalDays} days are already served!`);
       log = log.filter(x => Number(x.day) !== nextDay);
       log.push({ day: nextDay, date: b.date || todayStr, status: 'served', note: String(b.note || '').slice(0, 120) });
     } else {
@@ -170,34 +260,124 @@ exports.handler = handle(async (e) => {
     return json(200, r.data[0]);
   }
 
-  // --- STORE & UPI PAYMENT SETTINGS ---
+  // --- STORE, BRANDING, OFFERS, CATEGORIES & UPI SETTINGS ---
   if (b.action === 'settings_get') {
     const s = await getSettings();
-    const previewQr = s.upi_id ? await buildUpiQr(s.upi_id, s.upi_name, 100, 'NutriFruitips Test') : null;
+    const previewQr = s.upi_id ? await buildUpiQr(s.upi_id, s.upi_name, 100, `${s.brand_name} Test`) : null;
     return json(200, { settings: s, previewQr });
   }
 
   if (b.action === 'settings_save') {
     const cur = await getSettings();
     const s = b.settings || {};
-    const upi_id = String(s.upi_id || '').trim().slice(0, 100);
-    if (upi_id && !/^[\w.\-]{2,}@[a-zA-Z0-9.\-]{2,}$/.test(upi_id)) {
-      throw fail('Enter a valid UPI ID (e.g. yourname@okicici or 8209440195@ybl).');
+    const next = { ...cur };
+
+    // Partial-safe updates so saving offers/categories never wipes UPI or branding
+    if ('brand_name' in s) {
+      const bn = clean(s.brand_name, 80);
+      if (bn.length < 2) throw fail('Enter a valid website / brand name.');
+      next.brand_name = bn;
     }
-    const next = {
-      ...cur,
-      upi_id,
-      upi_name: String(s.upi_name || 'Nutri Fruitips').trim().slice(0, 80),
-      stall_address: String(s.stall_address || '').trim().slice(0, 200),
-      instagram: String(s.instagram || '@nutri_fruitips_').trim().slice(0, 60),
-      phones: Array.isArray(s.phones) ? s.phones.map(p => String(p).trim()).filter(Boolean).slice(0, 4) : cur.phones
-    };
-    await sb('nf_settings?on_conflict=key', {
+    if ('tagline' in s) {
+      next.tagline = clean(s.tagline, 120);
+    }
+    if ('logo_url' in s) {
+      const lu = String(s.logo_url || '').trim().slice(0, 500);
+      if (lu && !/^(https?:\/\/|\/)[^\s]{1,500}$/.test(lu)) throw fail('Logo URL must start with https:// or /');
+      next.logo_url = lu || '/logo.jpg';
+    }
+    if ('upi_id' in s) {
+      const upi_id = String(s.upi_id || '').trim().slice(0, 100);
+      if (upi_id && !/^[\w.\-]{2,}@[a-zA-Z0-9.\-]{2,}$/.test(upi_id)) {
+        throw fail('Enter a valid UPI ID (e.g. yourname@okicici or 8209440195@ybl).');
+      }
+      next.upi_id = upi_id;
+    }
+    if ('upi_name' in s) {
+      next.upi_name = clean(s.upi_name, 80) || next.brand_name || 'Nutri Fruitips';
+    }
+    if ('stall_address' in s) {
+      next.stall_address = clean(s.stall_address, 200);
+    }
+    if ('instagram' in s) {
+      next.instagram = clean(s.instagram, 60);
+    }
+    if ('phones' in s) {
+      next.phones = Array.isArray(s.phones) ? s.phones.map(p => clean(p, 25)).filter(Boolean).slice(0, 4) : cur.phones;
+    }
+    if ('offers' in s) {
+      if (!Array.isArray(s.offers)) throw fail('Invalid offers list.');
+      next.offers = s.offers.slice(0, 20).map((o, idx) => ({
+        id: clean(o.id, 60) || ('offer-' + Date.now() + '-' + idx),
+        badge: clean(o.badge, 60),
+        title: clean(o.title, 120) || 'Special Offer',
+        desc: clean(o.desc, 260),
+        cta: clean(o.cta, 40) || 'Order Now',
+        theme: o.theme === 'gold' ? 'gold' : 'green',
+        active: o.active !== false
+      }));
+    }
+    if ('categories' in s) {
+      if (!Array.isArray(s.categories)) throw fail('Invalid categories list.');
+      const cleaned = s.categories.slice(0, 30).map((c, idx) => {
+        const name = clean(c.name, 60);
+        if (name.length < 1) throw fail('Every category must have a name.');
+        const img = String(c.image || '').trim().slice(0, 500);
+        if (img && !/^(https?:\/\/|\/)[^\s]{1,500}$/.test(img)) throw fail(`Invalid cover photo URL for ${name}.`);
+        return {
+          id: clean(c.id, 60) || ('cat-' + Date.now() + '-' + idx),
+          name,
+          short_label: clean(c.short_label, 30) || name.replace(/^Nutri\s+/i, ''),
+          description: clean(c.description, 220),
+          icon: clean(c.icon, 8) || '🍃',
+          image: img,
+          active: c.active !== false,
+          sort: idx + 1
+        };
+      });
+      next.categories = cleaned;
+      const imgMap = {};
+      cleaned.forEach(c => { if (c.image) imgMap[c.name] = c.image; });
+      next.category_images = imgMap;
+    } else if ('category_images' in s && s.category_images && typeof s.category_images === 'object') {
+      const imgMap = {};
+      for (const [k, v] of Object.entries(s.category_images)) {
+        const url = String(v || '').trim().slice(0, 500);
+        if (url && /^(https?:\/\/|\/)[^\s]{1,500}$/.test(url)) imgMap[clean(k, 60)] = url;
+      }
+      next.category_images = imgMap;
+      next.categories = normalizeCategories(next.categories, imgMap).map(c => ({
+        ...c,
+        image: imgMap[c.name] || ''
+      }));
+    }
+
+    // If categories were renamed, optionally update linked products' category names
+    if (b.rename_map && typeof b.rename_map === 'object') {
+      const entries = Object.entries(b.rename_map).filter(([oldN, newN]) => oldN && newN && oldN !== newN);
+      if (entries.length) {
+        const allP = await sb('nf_products?select=id,data');
+        for (const row of (Array.isArray(allP.data) ? allP.data : [])) {
+          const curCat = row.data && row.data.category;
+          const match = entries.find(([oldN]) => oldN === curCat);
+          if (match) {
+            await sb(`nf_products?id=eq.${encodeURIComponent(row.id)}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ data: { ...row.data, category: match[1] } })
+            });
+          }
+        }
+      }
+    }
+
+    const saveRes = await sb('nf_settings?on_conflict=key', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
       body: JSON.stringify({ key: 'store', value: next, updated_at: new Date().toISOString() })
     });
-    const previewQr = next.upi_id ? await buildUpiQr(next.upi_id, next.upi_name, 100, 'NutriFruitips Test') : null;
+    if (saveRes.status >= 400) throw new Error('Settings save failed: ' + JSON.stringify(saveRes.data));
+
+    const previewQr = next.upi_id ? await buildUpiQr(next.upi_id, next.upi_name, 100, `${next.brand_name} Test`) : null;
     return json(200, { settings: next, previewQr });
   }
 
@@ -238,7 +418,7 @@ exports.handler = handle(async (e) => {
   if (b.action === 'product_save') {
     const d = b.product || {};
     if (!/^[a-z0-9-]{3,60}$/.test(d.id || '')) throw fail('ID: 3-60 lowercase letters, numbers or dashes.');
-    const name = String(d.name || '').trim().slice(0, 120);
+    const name = clean(d.name, 120);
     const price = Number(d.price);
     if (name.length < 2) throw fail('Enter a product name.');
     if (!(price > 0 && price <= 50000)) throw fail('Enter a valid price.');
@@ -252,13 +432,13 @@ exports.handler = handle(async (e) => {
 
     const specs = {};
     for (const [k, v] of Object.entries(d.specs || {}).slice(0, 20)) {
-      if (String(k).trim()) specs[String(k).trim().slice(0, 60)] = String(v).trim().slice(0, 160);
+      if (String(k).trim()) specs[clean(k, 60)] = clean(v, 160);
     }
 
     const data = {
       name,
-      category: String(d.category || 'Others').trim().slice(0, 60),
-      description: String(d.description || '').trim().slice(0, 1000),
+      category: clean(d.category, 60) || 'Others',
+      description: clean(d.description, 1000),
       price,
       sub_enabled: d.sub_enabled !== false,
       sub_days,
@@ -296,6 +476,12 @@ exports.handler = handle(async (e) => {
     if (typeof b.password !== 'string' || b.password.length < 6) throw fail('Password must be at least 6 characters.');
     const { salt, hash } = hashPw(b.password);
     await sb(`nf_customers?id=eq.${b.id}`, { method: 'PATCH', body: JSON.stringify({ pass_salt: salt, pass_hash: hash }) });
+    return json(200, { ok: true });
+  }
+
+  if (b.action === 'customer_delete') {
+    if (!/^[0-9a-f-]{36}$/.test(b.id || '')) throw fail('Invalid customer.');
+    await sb(`nf_customers?id=eq.${b.id}`, { method: 'DELETE' });
     return json(200, { ok: true });
   }
 
