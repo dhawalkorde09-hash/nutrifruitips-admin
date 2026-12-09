@@ -1,4 +1,4 @@
-const { sb, json, fail, handle, crypto, products, getSettings, buildUpiQr, hashPw, calcSubPrice, normalizeCategories } = require('./_lib');
+const { sb, json, fail, handle, crypto, products, getSettings, getReviews, saveReviews, buildUpiQr, hashPw, calcSubPrice, normalizeCategories } = require('./_lib');
 
 const SECRET = process.env.ADMIN_TOKEN_SECRET;
 const PASS = process.env.ADMIN_PASSWORD;
@@ -314,7 +314,13 @@ exports.handler = handle(async (e) => {
         desc: clean(o.desc, 260),
         cta: clean(o.cta, 40) || 'Order Now',
         theme: o.theme === 'gold' ? 'gold' : 'green',
-        active: o.active !== false
+        active: o.active !== false,
+        action_type: o.action_type === 'redirect' ? 'redirect' : 'popup',
+        popup_message: clean(o.popup_message, 400),
+        popup_product_ids: Array.isArray(o.popup_product_ids) ? o.popup_product_ids.map(x => clean(x, 60)).filter(Boolean).slice(0, 20) : [],
+        popup_show_single: o.popup_show_single !== false,
+        popup_show_30d: o.popup_show_30d !== false,
+        redirect_target: clean(o.redirect_target, 300) || 'section:menu'
       }));
     }
     if ('categories' in s) {
@@ -483,6 +489,32 @@ exports.handler = handle(async (e) => {
     if (!/^[0-9a-f-]{36}$/.test(b.id || '')) throw fail('Invalid customer.');
     await sb(`nf_customers?id=eq.${b.id}`, { method: 'DELETE' });
     return json(200, { ok: true });
+  }
+
+  // --- CUSTOMER RATINGS & REVIEWS ---
+  if (b.action === 'reviews_list') {
+    const reviews = await getReviews();
+    return json(200, { reviews });
+  }
+
+  if (b.action === 'review_toggle') {
+    const id = clean(b.id, 80);
+    if (!id) throw fail('Invalid review ID.');
+    const reviews = await getReviews();
+    const idx = reviews.findIndex(r => r.id === id);
+    if (idx < 0) throw fail('Review not found.');
+    reviews[idx] = { ...reviews[idx], hidden: !reviews[idx].hidden };
+    await saveReviews(reviews);
+    return json(200, { ok: true, reviews });
+  }
+
+  if (b.action === 'review_delete') {
+    const id = clean(b.id, 80);
+    if (!id) throw fail('Invalid review ID.');
+    const reviews = await getReviews();
+    const next = reviews.filter(r => r.id !== id);
+    await saveReviews(next);
+    return json(200, { ok: true, reviews: next });
   }
 
   throw fail('Unknown action');

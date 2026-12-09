@@ -217,12 +217,28 @@ async function custFromToken(t) {
   return c && c.pass_hash.slice(0, 10) === pv ? c : null;
 }
 
+async function getReviews() {
+  const res = await sb("nf_settings?key=eq.reviews&select=value");
+  const row = (Array.isArray(res.data) ? res.data : [])[0];
+  return Array.isArray(row && row.value) ? row.value : [];
+}
+
+async function saveReviews(list) {
+  await sb("nf_settings?on_conflict=key", {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify({ key: 'reviews', value: Array.isArray(list) ? list : [], updated_at: new Date().toISOString() })
+  });
+}
+
 module.exports = {
   quote,
   calcSubPrice,
   sb,
   products,
   getSettings,
+  getReviews,
+  saveReviews,
   buildUpiQr,
   json,
   fail,
