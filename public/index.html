@@ -76,6 +76,7 @@
         <button data-tab="products" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Menu &amp; Photos</button>
         <button data-tab="offers" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Offers &amp; Categories</button>
         <button data-tab="customers" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Customers</button>
+        <button data-tab="reviews" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Ratings &amp; Reviews</button>
         <button data-tab="settings" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Branding, UPI &amp; Store</button>
       </div>
 
@@ -150,6 +151,25 @@
           <button id="refreshCustBtn" class="px-3.5 py-2 rounded-xl border border-[#D8CBB5] bg-white text-sm font-medium hover:bg-[#F4ECE0]">Refresh</button>
         </div>
         <div id="customersList" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 5B: VERIFIED RATINGS & REVIEWS -->
+      <section id="tab-reviews" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-brand text-xl font-bold nf-green-text">Verified Customer Ratings &amp; Reviews</h2>
+            <p class="text-xs text-[#54675C]">Only customers who successfully paid or completed an order/subscription can submit ratings. Hide or delete reviews below.</p>
+          </div>
+          <button id="refreshReviewsBtn" class="px-3.5 py-2 rounded-xl border border-[#D8CBB5] bg-white text-sm font-medium hover:bg-[#F4ECE0]">Refresh</button>
+        </div>
+        <div id="reviewsSummary" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-rev-filter="all" class="rev-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold nf-green text-white">All Ratings</button>
+          <button type="button" data-rev-filter="5" class="rev-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">5 ★</button>
+          <button type="button" data-rev-filter="4" class="rev-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">4 ★</button>
+          <button type="button" data-rev-filter="3" class="rev-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">3 ★ &amp; Below</button>
+        </div>
+        <div id="reviewsList" class="space-y-3"></div>
       </section>
 
       <!-- TAB 6: WEBSITE BRANDING, UPI & STORE SETTINGS -->
@@ -307,6 +327,20 @@
         </div>
         <input id="pImgUrl" type="text" placeholder="Uploaded image URL (leave blank for placeholder)" class="w-full px-3 py-2 rounded-lg border border-[#D8CBB5] bg-white text-xs" />
       </div>
+      <div class="p-3 rounded-xl bg-[#F7F1E7] border border-[#E4D8C4] space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label class="text-xs font-semibold nf-green-text">Nutrition &amp; Custom Content (Protein, Calories &amp; More)</label>
+          <button type="button" id="addSpecRowBtn" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#134632] text-white">+ Add Field</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-[10px]">
+          <button type="button" data-preset-k="Protein" data-preset-v="15g" class="spec-preset-btn px-2 py-0.5 rounded-full bg-white border border-[#D8CBB5] hover:bg-[#EFE7D8]">+ Protein</button>
+          <button type="button" data-preset-k="Calories" data-preset-v="320 kcal" class="spec-preset-btn px-2 py-0.5 rounded-full bg-white border border-[#D8CBB5] hover:bg-[#EFE7D8]">+ Calories</button>
+          <button type="button" data-preset-k="Fiber" data-preset-v="6g" class="spec-preset-btn px-2 py-0.5 rounded-full bg-white border border-[#D8CBB5] hover:bg-[#EFE7D8]">+ Fiber</button>
+          <button type="button" data-preset-k="Added Sugar" data-preset-v="0g" class="spec-preset-btn px-2 py-0.5 rounded-full bg-white border border-[#D8CBB5] hover:bg-[#EFE7D8]">+ Added Sugar</button>
+          <button type="button" data-preset-k="Serving" data-preset-v="300g" class="spec-preset-btn px-2 py-0.5 rounded-full bg-white border border-[#D8CBB5] hover:bg-[#EFE7D8]">+ Serving</button>
+        </div>
+        <div id="pSpecsList" class="space-y-1.5"></div>
+      </div>
       <div class="flex items-center gap-4 text-xs">
         <label class="flex items-center gap-1.5"><input id="pSubEnabled" type="checkbox" checked class="accent-[#134632]" /> Monthly Plan</label>
         <label class="flex items-center gap-1.5"><input id="pActive" type="checkbox" checked class="accent-[#134632]" /> Active</label>
@@ -439,7 +473,7 @@ async function ensureSettingsLoaded() {
 }
 
 function showTab(t) {
-  ['subs', 'orders', 'products', 'offers', 'customers', 'settings'].forEach(k => $('tab-' + k).classList.toggle('hidden', k !== t));
+  ['subs', 'orders', 'products', 'offers', 'customers', 'reviews', 'settings'].forEach(k => $('tab-' + k).classList.toggle('hidden', k !== t));
   document.querySelectorAll('.adm-tab').forEach(b => {
     b.className = b.dataset.tab === t
       ? 'adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold nf-green text-white'
@@ -451,6 +485,7 @@ function showTab(t) {
   if (t === 'products') loadProducts();
   if (t === 'offers') loadOffersAndCats();
   if (t === 'customers') loadCustomers();
+  if (t === 'reviews') loadReviews();
   if (t === 'settings') loadSettings();
 }
 
@@ -619,7 +654,11 @@ async function loadProducts() {
 // --- TAB 4: OFFERS & FULL CIRCULAR CATEGORIES MANAGER ---
 async function loadOffersAndCats() {
   try {
-    const { settings } = await callAdmin({ action: 'settings_get' });
+    const [{ settings }, prods] = await Promise.all([
+      callAdmin({ action: 'settings_get' }),
+      cachedProducts.length ? Promise.resolve(cachedProducts) : callAdmin({ action: 'products' })
+    ]);
+    cachedProducts = prods;
     cachedSettings = settings;
     applyAdminBranding(settings);
     originalCatNamesById = {};
@@ -637,8 +676,15 @@ function renderOffersEditor() {
     $('offersEditorList').innerHTML = `<div class="p-6 rounded-xl border border-dashed border-[#D8CBB5] text-center text-xs text-[#5A6C61]">No offer banners yet. Click <strong>+ Add Offer Banner</strong> to create one.</div>`;
     return;
   }
-  $('offersEditorList').innerHTML = offers.map((o, idx) => `
-    <div class="p-4 rounded-xl border border-[#E2D6C3] bg-[#FBF8F2] space-y-2.5">
+  const cats = (cachedSettings.categories || []).filter(c => c.active !== false);
+  $('offersEditorList').innerHTML = offers.map((o, idx) => {
+    const actionType = o.action_type === 'redirect' ? 'redirect' : 'popup';
+    const selIds = Array.isArray(o.popup_product_ids) ? o.popup_product_ids : [];
+    const rt = o.redirect_target || 'section:menu';
+    const isCustomUrl = rt.startsWith('url:');
+    const presetVal = isCustomUrl ? 'custom' : rt;
+    return `
+    <div class="p-4 rounded-xl border border-[#E2D6C3] bg-[#FBF8F2] space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="text-xs font-bold nf-green-text">Banner #${idx + 1}</span>
@@ -661,8 +707,57 @@ function renderOffersEditor() {
       </div>
       <input data-oi="${idx}" data-f="title" value="${esc(o.title || '')}" placeholder="Big Headline *" class="of-in w-full px-3 py-1.5 rounded-lg border border-[#D8CBB5] bg-white text-sm font-semibold" />
       <input data-oi="${idx}" data-f="desc" value="${esc(o.desc || '')}" placeholder="Short offer description" class="of-in w-full px-3 py-1.5 rounded-lg border border-[#D8CBB5] bg-white text-xs" />
+
+      <div class="p-3 rounded-xl bg-white border border-[#E2D6C3] space-y-2.5">
+        <div class="text-[11px] font-bold nf-green-text">When Customer Clicks This Banner:</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-of-act="${idx}" data-val="popup" class="of-act-btn py-2 px-3 rounded-lg text-xs font-semibold border ${actionType === 'popup' ? 'nf-green text-white border-[#134632]' : 'bg-[#FBF8F2] text-[#35493D] border-[#D8CBB5]'}">1) Animated Pop-Up</button>
+          <button type="button" data-of-act="${idx}" data-val="redirect" class="of-act-btn py-2 px-3 rounded-lg text-xs font-semibold border ${actionType === 'redirect' ? 'nf-green text-white border-[#134632]' : 'bg-[#FBF8F2] text-[#35493D] border-[#D8CBB5]'}">2) Redirect Page</button>
+        </div>
+
+        ${actionType === 'popup' ? `
+          <div class="space-y-2.5 pt-1">
+            <div>
+              <label class="text-[11px] font-semibold text-[#47594F]">Pop-Up Custom Message (Optional)</label>
+              <textarea data-oi="${idx}" data-f="popup_message" rows="2" placeholder="Message shown inside the pop-up..." class="of-in mt-1 w-full px-3 py-1.5 rounded-lg border border-[#D8CBB5] bg-[#FBF8F2] text-xs">${esc(o.popup_message || '')}</textarea>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[#FBF8F2] border border-[#E2D6C3] space-y-1.5">
+              <div class="text-[11px] font-semibold nf-green-text">Purchase Buttons Inside Pop-Up:</div>
+              <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" data-oi="${idx}" data-f="popup_show_30d" class="of-in accent-[#134632]" ${o.popup_show_30d !== false ? 'checked' : ''} />
+                <span>Show <strong>30-Day Pass</strong> price &amp; <code>+30d</code> button</span>
+              </label>
+              <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" data-oi="${idx}" data-f="popup_show_single" class="of-in accent-[#134632]" ${o.popup_show_single !== false ? 'checked' : ''} />
+                <span>Show <strong>Single Item</strong> price &amp; <code>+ Add</code> button</span>
+              </label>
+            </div>
+            <div>
+              <div class="text-[11px] font-semibold text-[#47594F] mb-1.5">Select Products to Show in Pop-Up (${selIds.length} selected):</div>
+              <div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-lg bg-[#FBF8F2] border border-[#E2D6C3]">
+                ${cachedProducts.map(p => {
+                  const on = selIds.includes(p.id);
+                  return `<button type="button" data-of-pid-idx="${idx}" data-pid="${esc(p.id)}" class="of-pid-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${on ? 'nf-green text-white border-[#134632]' : 'bg-white text-[#35493D] border-[#D8CBB5]'}">${on ? '✓ ' : '+ '}${esc(p.name)}</button>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        ` : `
+          <div class="space-y-2 pt-1">
+            <label class="text-[11px] font-semibold text-[#47594F]">Redirect Destination</label>
+            <select data-of-rt="${idx}" class="of-rt-sel w-full px-3 py-2 rounded-lg border border-[#D8CBB5] bg-[#FBF8F2] text-xs font-medium">
+              <option value="menubook:all" ${presetVal === 'menubook:all' ? 'selected' : ''}>Open Full Menu Book (Cover)</option>
+              ${cats.map(c => `<option value="chapter:${esc(c.name)}" ${presetVal === 'chapter:' + c.name ? 'selected' : ''}>Menu Book Chapter: ${esc(c.name)}</option>`).join('')}
+              <option value="section:menu" ${presetVal === 'section:menu' ? 'selected' : ''}>Scroll to Menu Grid</option>
+              <option value="custom" ${presetVal === 'custom' ? 'selected' : ''}>Custom Link / URL</option>
+            </select>
+            ${isCustomUrl ? `<input type="text" data-of-url="${idx}" value="${esc(rt.slice(4))}" placeholder="https://..." class="of-url-in w-full px-3 py-1.5 rounded-lg border border-[#D8CBB5] bg-white text-xs" />` : ''}
+          </div>
+        `}
+      </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   document.querySelectorAll('.of-in').forEach(el => {
     const sync = () => {
@@ -673,6 +768,28 @@ function renderOffersEditor() {
     el.addEventListener('input', sync);
     el.addEventListener('change', sync);
   });
+  document.querySelectorAll('.of-act-btn').forEach(b => b.addEventListener('click', () => {
+    cachedSettings.offers[Number(b.dataset.ofAct)].action_type = b.dataset.val;
+    renderOffersEditor();
+  }));
+  document.querySelectorAll('.of-pid-btn').forEach(b => b.addEventListener('click', () => {
+    const o = cachedSettings.offers[Number(b.dataset.ofPidIdx)];
+    o.popup_product_ids = Array.isArray(o.popup_product_ids) ? o.popup_product_ids : [];
+    const pid = b.dataset.pid;
+    const pos = o.popup_product_ids.indexOf(pid);
+    if (pos >= 0) o.popup_product_ids.splice(pos, 1);
+    else o.popup_product_ids.push(pid);
+    renderOffersEditor();
+  }));
+  document.querySelectorAll('.of-rt-sel').forEach(s => s.addEventListener('change', () => {
+    const i = Number(s.dataset.ofRt);
+    cachedSettings.offers[i].redirect_target = s.value === 'custom' ? 'url:https://' : s.value;
+    renderOffersEditor();
+  }));
+  document.querySelectorAll('.of-url-in').forEach(inp => inp.addEventListener('input', () => {
+    const i = Number(inp.dataset.ofUrl);
+    cachedSettings.offers[i].redirect_target = 'url:' + inp.value.trim();
+  }));
   document.querySelectorAll('.of-mv-btn').forEach(b => b.addEventListener('click', () => {
     const i = Number(b.dataset.ofMv), d = Number(b.dataset.dir), ni = i + d;
     if (ni < 0 || ni >= cachedSettings.offers.length) return;
@@ -860,6 +977,113 @@ function updateSubPreview() {
   $('subMathPreview').innerHTML = `Monthly Plan: ${days} × ${fmt(price)} = ${fmt(gross)} − ${pct}% = <strong>${fmt(net)}/-</strong>`;
 }
 
+let editingSpecs = [];
+function renderProdSpecsEditor() {
+  const list = $('pSpecsList');
+  if (!editingSpecs.length) {
+    list.innerHTML = `<div class="text-[11px] text-[#5C6E63] italic">No nutrition fields yet. Click + Add Field or a preset above.</div>`;
+    return;
+  }
+  list.innerHTML = editingSpecs.map((row, idx) => `
+    <div class="spec-row flex items-center gap-1.5">
+      <input type="text" data-si="${idx}" data-sf="k" value="${esc(row.k)}" placeholder="Label (e.g. Protein)" class="spec-in w-2/5 px-2.5 py-1.5 rounded-lg border border-[#D8CBB5] bg-white text-xs font-medium" />
+      <input type="text" data-si="${idx}" data-sf="v" value="${esc(row.v)}" placeholder="Value (e.g. 15g)" class="spec-in flex-1 px-2.5 py-1.5 rounded-lg border border-[#D8CBB5] bg-white text-xs" />
+      <button type="button" data-del-si="${idx}" class="del-spec-btn px-2 py-1 rounded-lg text-red-700 hover:bg-red-50 text-xs font-bold">✕</button>
+    </div>
+  `).join('');
+  list.querySelectorAll('.spec-in').forEach(inp => inp.addEventListener('input', () => {
+    editingSpecs[Number(inp.dataset.si)][inp.dataset.sf] = inp.value;
+  }));
+  list.querySelectorAll('.del-spec-btn').forEach(b => b.addEventListener('click', () => {
+    editingSpecs.splice(Number(b.dataset.delSi), 1);
+    renderProdSpecsEditor();
+  }));
+}
+
+let cachedReviews = [];
+let revStarFilter = 'all';
+
+function renderReviewsDashboard() {
+  const all = cachedReviews || [];
+  const total = all.length;
+  const avg = total ? (all.reduce((s, r) => s + Number(r.rating || 5), 0) / total).toFixed(1) : '—';
+  const five = all.filter(r => Number(r.rating) === 5).length;
+  const counts = {};
+  all.forEach(r => { counts[r.product_id] = (counts[r.product_id] || 0) + 1; });
+  const topPid = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const topProd = cachedProducts.find(p => p.id === topPid)?.name || topPid || '—';
+
+  $('reviewsSummary').innerHTML = `
+    <div class="bg-white rounded-2xl border border-[#E2D6C3] p-4 shadow-sm"><div class="text-[11px] text-[#5C6E63] font-semibold">Total Verified Reviews</div><div class="font-brand text-2xl font-bold nf-green-text mt-1">${total}</div></div>
+    <div class="bg-white rounded-2xl border border-[#E2D6C3] p-4 shadow-sm"><div class="text-[11px] text-[#5C6E63] font-semibold">Average Rating</div><div class="font-brand text-2xl font-bold text-amber-600 mt-1">${avg} ★</div></div>
+    <div class="bg-white rounded-2xl border border-[#E2D6C3] p-4 shadow-sm"><div class="text-[11px] text-[#5C6E63] font-semibold">5-Star Reviews</div><div class="font-brand text-2xl font-bold text-emerald-700 mt-1">${five}</div></div>
+    <div class="bg-white rounded-2xl border border-[#E2D6C3] p-4 shadow-sm"><div class="text-[11px] text-[#5C6E63] font-semibold">Most Reviewed</div><div class="font-brand text-base font-bold nf-green-text mt-1 truncate">${esc(topProd)}</div></div>
+  `;
+
+  const filtered = all.filter(r => {
+    const rt = Number(r.rating || 5);
+    if (revStarFilter === '5') return rt === 5;
+    if (revStarFilter === '4') return rt === 4;
+    if (revStarFilter === '3') return rt <= 3;
+    return true;
+  });
+
+  if (!filtered.length) {
+    $('reviewsList').innerHTML = `<div class="bg-white rounded-2xl border border-[#E2D6C3] p-8 text-center text-sm text-[#5A6C61]">No verified customer reviews yet for this filter.</div>`;
+    return;
+  }
+
+  $('reviewsList').innerHTML = filtered.map(r => {
+    const pName = cachedProducts.find(p => p.id === r.product_id)?.name || r.product_id;
+    const stars = '★'.repeat(Number(r.rating || 5)) + '☆'.repeat(5 - Number(r.rating || 5));
+    return `
+      <div class="bg-white rounded-2xl border ${r.hidden ? 'border-amber-300 bg-amber-50/40' : 'border-[#E2D6C3]'} p-4 shadow-sm flex flex-wrap justify-between gap-3 items-start">
+        <div class="space-y-1 flex-1 min-w-[220px]">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-brand text-base font-bold nf-green-text">${esc(pName)}</span>
+            <span class="text-amber-500 text-sm tracking-wider">${stars}</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ Verified (${esc(r.order_ref || 'VERIFIED')})</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${r.hidden ? 'bg-amber-200 text-amber-900' : 'bg-[#EFE7D8] text-[#35493D]'}">${r.hidden ? 'Hidden' : 'Live'}</span>
+          </div>
+          <p class="text-sm text-[#1E2B22]">“${esc(r.comment)}”</p>
+          <div class="text-[11px] text-[#5C6E63]">By <strong>${esc(r.customer_name || 'Customer')}</strong> • ${esc(r.date || '')}</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" data-rev-toggle="${esc(r.id)}" class="rev-toggle-btn px-3 py-1.5 rounded-xl border border-[#D8CBB5] bg-white text-xs font-semibold hover:bg-[#F4ECE0]">${r.hidden ? 'Show' : 'Hide'}</button>
+          <button type="button" data-rev-del="${esc(r.id)}" class="rev-del-btn px-3 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-semibold">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.querySelectorAll('.rev-toggle-btn').forEach(b => b.addEventListener('click', async () => {
+    try {
+      const res = await callAdmin({ action: 'review_toggle', id: b.dataset.revToggle });
+      cachedReviews = res.reviews || [];
+      renderReviewsDashboard();
+      toast('Review visibility updated');
+    } catch (e) { toast(e.message); }
+  }));
+  wireTwoTapDelete('.rev-del-btn', () => 'Tap to confirm', async (b) => {
+    const res = await callAdmin({ action: 'review_delete', id: b.dataset.revDel });
+    cachedReviews = res.reviews || [];
+    renderReviewsDashboard();
+    toast('Review deleted');
+  });
+}
+
+async function loadReviews() {
+  try {
+    const [res, prods] = await Promise.all([
+      callAdmin({ action: 'reviews_list' }),
+      cachedProducts.length ? Promise.resolve(cachedProducts) : callAdmin({ action: 'products' })
+    ]);
+    cachedProducts = prods;
+    cachedReviews = res.reviews || [];
+    renderReviewsDashboard();
+  } catch (e) { toast(e.message); }
+}
+
 function openProdModal(p = null) {
   $('pId').value = p?.id || ''; $('pId').readOnly = !!p;
   const defaultCat = cachedSettings.categories?.[0]?.name || 'Nutri Bowls';
@@ -873,6 +1097,8 @@ function openProdModal(p = null) {
   $('pSubEnabled').checked = p ? p.sub_enabled !== false : true;
   $('pActive').checked = p ? p.active !== false : true;
   $('pBest').checked = !!p?.bestseller;
+  editingSpecs = Object.entries(p?.specs || {}).map(([k, v]) => ({ k, v }));
+  renderProdSpecsEditor();
   $('deleteProdBtn').classList.toggle('hidden', !p);
   updateSubPreview();
   $('prodModal').classList.remove('hidden');
@@ -918,6 +1144,27 @@ $('refreshOrdersBtn').addEventListener('click', () => { loadOrders(); loadStats(
 $('orderSearch').addEventListener('input', debounce(loadOrders, 250));
 $('refreshCustBtn').addEventListener('click', loadCustomers);
 $('custSearch').addEventListener('input', debounce(loadCustomers, 250));
+$('refreshReviewsBtn').addEventListener('click', loadReviews);
+document.querySelectorAll('.rev-filter-btn').forEach(b => b.addEventListener('click', () => {
+  revStarFilter = b.dataset.revFilter;
+  document.querySelectorAll('.rev-filter-btn').forEach(x => {
+    x.className = x.dataset.revFilter === revStarFilter
+      ? 'rev-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold nf-green text-white'
+      : 'rev-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#D8CBB5] text-[#35493D]';
+  });
+  renderReviewsDashboard();
+}));
+$('addSpecRowBtn').addEventListener('click', () => {
+  editingSpecs.push({ k: '', v: '' });
+  renderProdSpecsEditor();
+});
+document.querySelectorAll('.spec-preset-btn').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.presetK, v = b.dataset.presetV;
+  if (!editingSpecs.some(r => r.k.toLowerCase() === k.toLowerCase())) {
+    editingSpecs.push({ k, v });
+    renderProdSpecsEditor();
+  }
+}));
 
 // Walk-in Modal
 $('openWalkinBtn').addEventListener('click', async () => {
@@ -958,7 +1205,7 @@ $('walkinForm').addEventListener('submit', async (ev) => {
 // Offers & Categories Buttons
 $('addOfferBtn').addEventListener('click', () => {
   cachedSettings.offers = cachedSettings.offers || [];
-  cachedSettings.offers.push({ id: 'offer-' + Date.now(), badge: 'SPECIAL OFFER', title: 'New Nutri Deal', desc: 'Limited-time offer.', cta: 'Order Now', theme: 'gold', active: true });
+  cachedSettings.offers.push({ id: 'offer-' + Date.now(), badge: 'SPECIAL OFFER', title: 'New Nutri Deal', desc: 'Limited-time offer.', cta: 'Order Now', theme: 'gold', active: true, action_type: 'popup', popup_message: '', popup_product_ids: [], popup_show_single: true, popup_show_30d: true, redirect_target: 'section:menu' });
   renderOffersEditor();
 });
 $('saveOffersBtn').addEventListener('click', async () => {
@@ -1033,7 +1280,7 @@ $('prodForm').addEventListener('submit', async (ev) => {
         id: $('pId').value.trim().toLowerCase(), category: $('pCat').value, name: $('pName').value,
         description: $('pDesc').value, price: Number($('pPrice').value), sub_days: Number($('pDays').value),
         sub_discount_pct: Number($('pDisc').value), images: $('pImgUrl').value.trim() ? [$('pImgUrl').value.trim()] : [],
-        specs: ex?.specs || {}, sub_enabled: $('pSubEnabled').checked, active: $('pActive').checked, bestseller: $('pBest').checked
+        specs: Object.fromEntries(editingSpecs.filter(r => r.k.trim() && r.v.trim()).map(r => [r.k.trim(), r.v.trim()])), sub_enabled: $('pSubEnabled').checked, active: $('pActive').checked, bestseller: $('pBest').checked
       }
     });
     $('prodModal').classList.add('hidden');
