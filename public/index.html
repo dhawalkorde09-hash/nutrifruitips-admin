@@ -43,11 +43,31 @@
             <div class="text-[11px] text-amber-200/90 truncate">Live Supabase Control Center</div>
           </div>
         </div>
-        <button id="signOutBtn" class="text-xs px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 font-semibold shrink-0">Sign Out</button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="notifPermBtn" type="button" title="Enable Browser Push Alerts" class="text-xs px-2.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 font-semibold">🔔 Alerts</button>
+          <button id="soundToggleBtn" type="button" title="Toggle Order Sound" class="text-xs px-2.5 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 font-semibold">🔊 Sound ON</button>
+          <button id="signOutBtn" class="text-xs px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 font-semibold">Sign Out</button>
+        </div>
       </div>
     </header>
 
     <div class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+
+      <!-- LIVE NEW-ORDER NOTIFICATION BANNER -->
+      <div id="newOrderAlertBar" class="hidden rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-[#F2C14E] text-[#113A29] p-4 shadow-lg border-2 border-[#134632] flex flex-wrap items-center justify-between gap-3 animate-pulse">
+        <div class="space-y-0.5 min-w-[200px] flex-1">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5">
+            <span>🔔 NEW ORDER RECEIVED!</span>
+            <span id="noaCountBadge" class="px-2 py-0.5 rounded-full bg-[#134632] text-white text-[10px]">1 New</span>
+          </div>
+          <div id="noaSummary" class="font-brand text-base sm:text-lg font-bold leading-snug"></div>
+          <div id="noaItems" class="text-xs font-medium opacity-90"></div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="noaViewBtn" type="button" class="px-4 py-2 rounded-xl nf-green hover:bg-[#0D3324] text-white text-xs font-bold shadow-sm">View Order →</button>
+          <button id="noaDismissBtn" type="button" class="px-3 py-2 rounded-xl bg-white/80 hover:bg-white text-[#113A29] text-xs font-bold">Dismiss</button>
+        </div>
+      </div>
 
       <!-- LIVE BUSINESS DASHBOARD SUMMARY BAR -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -72,7 +92,7 @@
       <!-- NAVIGATION TABS -->
       <div class="flex flex-wrap gap-2">
         <button data-tab="subs" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold nf-green text-white">30-Day Subscriptions</button>
-        <button data-tab="orders" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Orders</button>
+        <button data-tab="orders" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D] inline-flex items-center gap-1.5">Orders <span id="ordersUnreadBadge" class="hidden px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold leading-none">0</span></button>
         <button data-tab="products" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Menu &amp; Photos</button>
         <button data-tab="offers" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Offers &amp; Categories</button>
         <button data-tab="customers" class="adm-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-[#D8CBB5] text-[#35493D]">Customers</button>
@@ -481,7 +501,7 @@ function showTab(t) {
   });
   loadStats();
   if (t === 'subs') loadSubs();
-  if (t === 'orders') loadOrders();
+  if (t === 'orders') { clearUnreadOrders(); loadOrders(); }
   if (t === 'products') loadProducts();
   if (t === 'offers') loadOffersAndCats();
   if (t === 'customers') loadCustomers();
@@ -570,8 +590,11 @@ async function loadOrders() {
       $('ordersList').innerHTML = `<div class="bg-white rounded-2xl border border-[#E2D6C3] p-8 text-center text-sm text-[#5A6C61]">No orders yet.</div>`;
       return;
     }
-    $('ordersList').innerHTML = list.map(o => `
-      <div class="bg-white rounded-2xl border border-[#E2D6C3] p-4 space-y-2.5 text-sm shadow-sm">
+    $('ordersList').innerHTML = list.map(o => {
+      const isNew = unreadOrderIds.has(o.id);
+      return `
+      <div class="bg-white rounded-2xl border-2 ${isNew ? 'border-amber-500 ring-2 ring-amber-300/60' : 'border-[#E2D6C3]'} p-4 space-y-2.5 text-sm shadow-sm">
+        ${isNew ? '<div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">● NEW ORDER</div>' : ''}
         <div class="flex flex-wrap justify-between gap-2">
           <div>
             <span class="font-bold nf-green-text">${esc(o.ref)}</span> • <strong>${esc(o.name)}</strong> (${esc(o.mobile)})
@@ -595,7 +618,7 @@ async function loadOrders() {
           <button data-del-oid="${esc(o.id)}" data-del-ref="${esc(o.ref)}" class="ord-del-btn ml-auto text-xs px-3 py-1.5 rounded-full bg-red-50 text-red-700 border border-red-200 font-semibold">Delete Order</button>
         </div>
       </div>
-    `).join('');
+    `; }).join('');
 
     document.querySelectorAll('.q-paid-btn').forEach(b => b.addEventListener('click', async () => {
       b.disabled = true; b.textContent = 'Saving...';
@@ -1123,6 +1146,7 @@ $('loginForm').addEventListener('submit', async (ev) => {
     $('loginScreen').classList.add('hidden');
     $('appScreen').classList.remove('hidden');
     ensureSettingsLoaded();
+    startOrderPolling();
     showTab('subs');
   } catch (e) {
     $('loginErr').textContent = e.message;
@@ -1133,6 +1157,7 @@ $('loginForm').addEventListener('submit', async (ev) => {
 });
 
 $('signOutBtn').addEventListener('click', () => {
+  stopOrderPolling();
   token = null; try { localStorage.removeItem('nf_admin_token'); } catch {}
   $('appScreen').classList.add('hidden'); $('loginScreen').classList.remove('hidden');
 });
@@ -1376,10 +1401,160 @@ $('settingsForm').addEventListener('submit', async (ev) => {
   } catch (e) { toast(e.message); }
 });
 
+// --- LIVE ORDER NOTIFICATION ENGINE ---
+let soundEnabled = (() => { try { return localStorage.getItem('nf_adm_sound') !== '0'; } catch { return true; } })();
+let knownOrderIds = null;
+let unreadOrderIds = new Set();
+let orderPollTimer = null;
+let audioCtx = null;
+
+function updateSoundUI() {
+  const btn = $('soundToggleBtn');
+  if (!btn) return;
+  btn.textContent = soundEnabled ? '🔊 Sound ON' : '🔕 Muted';
+  btn.className = soundEnabled
+    ? 'text-xs px-2.5 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 font-semibold'
+    : 'text-xs px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/75 border border-white/20 font-semibold';
+}
+
+function updateNotifPermUI() {
+  const btn = $('notifPermBtn');
+  if (!btn) return;
+  if (!('Notification' in window)) { btn.classList.add('hidden'); return; }
+  if (Notification.permission === 'granted') {
+    btn.textContent = '🔔 Alerts ON';
+    btn.className = 'text-xs px-2.5 py-1.5 rounded-full bg-emerald-400/25 text-emerald-100 border border-emerald-300/40 font-semibold';
+  } else if (Notification.permission === 'denied') {
+    btn.textContent = '🔕 Blocked';
+    btn.className = 'text-xs px-2.5 py-1.5 rounded-full bg-red-500/25 text-red-100 border border-red-300/40 font-semibold';
+  } else {
+    btn.textContent = '🔔 Enable Alerts';
+  }
+}
+
+function playOrderChime() {
+  if (!soundEnabled) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    [[880, 0, 0.16], [1174.66, 0.17, 0.22], [1318.51, 0.38, 0.3]].forEach(([freq, delay, dur]) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + delay);
+      gain.gain.setValueAtTime(0.001, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.24, now + delay + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    });
+  } catch {}
+}
+
+function renderUnreadBadge(latestOrder = null) {
+  const count = unreadOrderIds.size;
+  const badge = $('ordersUnreadBadge');
+  if (badge) {
+    badge.textContent = count;
+    badge.classList.toggle('hidden', count === 0);
+  }
+  const baseTitle = (cachedSettings?.brand_name || 'Nutri Fruitips') + ' Admin';
+  document.title = count > 0 ? `(${count} New Order${count > 1 ? 's' : ''}) • ${baseTitle}` : baseTitle;
+
+  if (count > 0 && latestOrder) {
+    $('noaCountBadge').textContent = `${count} New`;
+    $('noaSummary').textContent = `${latestOrder.ref} • ${latestOrder.name} (${latestOrder.mobile}) — ${fmt(latestOrder.final_amount ?? latestOrder.total)}`;
+    const itemTxt = (latestOrder.items || []).map(i => `${i.name} × ${i.qty}`).join(', ');
+    $('noaItems').textContent = `${latestOrder.payment_method === 'online' ? 'Online UPI' : 'Pay at Stall'}${itemTxt ? ' • ' + itemTxt : ''}`;
+    $('newOrderAlertBar').classList.remove('hidden');
+  } else if (count === 0) {
+    $('newOrderAlertBar').classList.add('hidden');
+  }
+}
+
+function clearUnreadOrders() {
+  unreadOrderIds.clear();
+  renderUnreadBadge();
+}
+
+async function pollNewOrders() {
+  if (!token) return;
+  try {
+    const list = await callAdmin({ action: 'list', q: '' });
+    if (!Array.isArray(list)) return;
+    if (knownOrderIds === null) {
+      knownOrderIds = new Set(list.map(o => o.id));
+      return;
+    }
+    const fresh = list.filter(o => !knownOrderIds.has(o.id) && o.order_status !== 'Cancelled');
+    list.forEach(o => knownOrderIds.add(o.id));
+    if (fresh.length) {
+      fresh.forEach(o => unreadOrderIds.add(o.id));
+      const latest = fresh[0];
+      playOrderChime();
+      renderUnreadBadge(latest);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(`New Order ${latest.ref} • ${fmt(latest.final_amount ?? latest.total)}`, {
+            body: `${latest.name} (${latest.mobile}) — ${(latest.items || []).map(i => i.name + ' ×' + i.qty).join(', ')}`,
+            icon: cachedSettings?.logo_url || '/logo.jpg'
+          });
+        } catch {}
+      }
+      loadStats();
+      if (!$('tab-orders').classList.contains('hidden')) loadOrders();
+    }
+  } catch {}
+}
+
+function startOrderPolling() {
+  stopOrderPolling();
+  knownOrderIds = null;
+  updateSoundUI();
+  updateNotifPermUI();
+  pollNewOrders();
+  orderPollTimer = setInterval(pollNewOrders, 10000);
+}
+
+function stopOrderPolling() {
+  if (orderPollTimer) { clearInterval(orderPollTimer); orderPollTimer = null; }
+  knownOrderIds = null;
+  clearUnreadOrders();
+}
+
+$('soundToggleBtn').addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  try { localStorage.setItem('nf_adm_sound', soundEnabled ? '1' : '0'); } catch {}
+  updateSoundUI();
+  if (soundEnabled) playOrderChime();
+  toast(soundEnabled ? 'Order sound alerts enabled 🔊' : 'Order sound muted 🔕');
+});
+
+$('notifPermBtn').addEventListener('click', async () => {
+  if (!('Notification' in window)) return;
+  const p = await Notification.requestPermission();
+  updateNotifPermUI();
+  toast(p === 'granted' ? 'Browser notifications enabled 🔔' : 'Please allow notifications in browser settings');
+});
+
+$('noaViewBtn').addEventListener('click', () => {
+  showTab('orders');
+  clearUnreadOrders();
+});
+$('noaDismissBtn').addEventListener('click', () => {
+  clearUnreadOrders();
+});
+
 if (token) {
   $('loginScreen').classList.add('hidden');
   $('appScreen').classList.remove('hidden');
   ensureSettingsLoaded();
+  startOrderPolling();
   showTab('subs');
 }
 </script>
